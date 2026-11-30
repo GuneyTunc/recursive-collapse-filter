@@ -138,6 +138,16 @@ for path in sorted(glob.glob(f"{os.environ['MC_OUTPUT_DIR']}/**/metrics.json", r
     times = {k: v for k, v in m.items() if k.startswith("time_")}
     print(path.split("outputs/")[-1], m.get("gpu"), m.get("precision"), f"{sum(times.values())/60:.1f} dk", times)
 """),
+    md("""
+## 9. (Analiz) Gürültü sinyali taraması
+Eğitim yapmaz. Mevcut havuzları (`_shared/seed0/gen1`, `raw/seed0/gen5`) farklı gürültü sinyalleriyle
+puanlar ve her birinin neyi elediğini karşılaştırır. Sınırlar yalnızca gerçek doğrulama verisiyle
+kalibre edilir. Önce 1–4. hücreleri çalıştır. L4'te ~10 dk. Sonuç: Drive'da `results/noise_signals/`.
+"""),
+    code("""
+!python scripts/noise_signals.py --root {DRIVE_ROOT} \\
+    --cache {DRIVE_ROOT}/outputs/analysis/noise_signals --out {DRIVE_ROOT}/results/noise_signals
+"""),
 ]
 
 

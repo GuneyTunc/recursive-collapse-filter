@@ -97,6 +97,18 @@ Opsiyonel: küçük bir örneklemde insan veya LLM-hakem değerlendirmesi (yaln�
 - **H3:** İki eksenin birleşimi, tek eksenli ablasyonların her birinden daha iyidir.
 - **H4:** `dual_filter`, LLM hakemine gerek olmadan `human_mix`'e yakın sonuç verir (veya ona ek fayda sağlar).
 
+### Referans noktaları (alt ve üst sınır)
+
+| Rol | Ayar | Neden |
+|-----|------|-------|
+| **Üst sınır (tavan)** | Nesil-0 modeli: yalnızca N gerçek dokümanla eğitim | *replace* rejiminde gerçek veriyle eğitilen her nesil bununla aynıdır; yalnızca sentetik veri seçen bir filtre bundan iyi olamaz (Shumailov vd. 2024'teki "orijinal veriyle eğitim" referansı). Tohum 0: test PPL 5.19, rare_recall 0.301. |
+| Gerçek veriyle hafifletme | `accumulate` (Gerstgrasser vd. 2024), `human_mix` | Literatürde çöküşü önlediği gösterilen yöntemler. Gerçek veri kullandıkları için yöntemimizin hedefi, aşması gereken çıta değil. |
+| **Alt sınır** | `raw` | Filtresiz sentetik veri; boyut eşlenmiş rastgele seçim. |
+
+Raporlamada ham değerlerin yanında **kapatılan açık** verilir: her metrik için
+`(raw − yöntem) / (raw − nesil-0)`. 0 = `raw` kadar, 1 = tavan kadar iyi (test PPL için; "yüksek iyi"
+metriklerde işaret ters çevrilir). Tohum 0'da `human_mix` test PPL açığının %56'sını kapatıyor.
+
 ## 5. Fazlar ve Teslimatlar
 
 | Faz | İçerik | Teslimat |
@@ -239,6 +251,54 @@ H4'ün ilk yarısı), sonra ablasyonlar. Bütçe yetmezse `data.n_train=5000` s�
   Bu, `dual_filter ≈ raw` sonucunu ve `ppl_scope=all` deneyinin gerekliliğini destekler.
 - Uzunluk kısalması çöküşün belirgin bir işareti: ortalama kelime sayısı 161 → `raw` 125,
   `dual_filter` 134, `human_mix` 142. Dual filtre kısalmayı yavaşlatıyor (n_words alt sınırı etkisi).
+
+**`dual_ppl_all` (dual_filter + `ppl_scope=all`, tohum 0, L4, 2026-11-30):**
+
+| Hat (nesil 5) | test PPL | rare_recall | JS | Fréchet | n_words |
+|---|---:|---:|---:|---:|---:|
+| raw | 5.929 | 0.201 | 0.0318 | 0.0648 | 125 |
+| dual_filter | 5.923 | 0.206 | 0.0308 | 0.0581 | 134 |
+| dual_ppl_all | 6.048 | 0.166 | 0.0312 | 0.0558 | 135 |
+| human_mix | 5.513 | 0.255 | 0.0259 | 0.0516 | 142 |
+
+- Hipotez desteklenmedi: PPL'i merkeze de uygulamak test PPL'ini ve nadir kelime geri çağırmayı
+  **kötüleştirdi**; yalnızca Fréchet biraz iyileşti.
+- PPL elemelerinin neredeyse tamamı üst sınırdan (nesil 1: 2676 üst, 24 alt). Havuzun nesil-0
+  referansına göre medyan log-PPL'i nesiller boyunca düşüyor (1.956 → 1.869).
+- Yorum: Üst PPL sınırı gürültüyle birlikte nadir kelime içeren gerçekçi metinleri de eliyor ve
+  seçimi modun etrafına itiyor. Gürültü ile nadirlik bu sinyalde ayrışmıyor.
+- Süre: L4'te nesil ~19.5 dk (T4'te ~29 dk).
+
+**`ppl_only` (yalnız gürültü ekseni, havuzun tamamında, tohum 0, L4):** nesil 5'te test PPL 6.078,
+rare_recall 0.142, Vendi 22.5, Fréchet 0.0596. Tüm hatların en kötüsü ve Vendi'nin düştüğü tek hat:
+klasik varyans kaybı. Nesil başına 1.200–3.000 doküman elenir.
+
+- `dual_ppl_all` ile karşılaştırma: aynı PPL elemesine yoğunluk ekseni eklenince Vendi 22.5 → 29.4.
+  Yoğunluk ekseni çeşitliliği koruyor; PPL ekseni tek başına çöküşü hızlandırıyor.
+- Üst sınırın üstündeki dokümanlar (nesil-1 havuzu, 2.676 doküman): akıcı ama anlamsal olarak tutarsız
+  hikâyeler. Aynı zamanda iki kat nadir kelime (%3.3 / %1.7) ve üç kat sözlük dışı kelime (%2.1 / %0.8)
+  içeriyorlar; rep3 daha düşük. Yani bu sinyalde "gürültü" ile "nadirlik" aynı dokümanlarda.
+- Sonuç (tek tohum): Kuyruk korumayı hedefleyen bir yöntemde gerçek veriye kalibre edilmiş PPL üst
+  sınırı ters etki yapıyor. Gürültü ekseninin yeniden tasarlanması gerekiyor.
+
+**`density_only` (yalnız yoğunluk ekseni, tohum 0, L4):** 2×2 ablasyon tamamlandı.
+
+| Nesil 5 | test PPL | rare_recall | Vendi | JS | Fréchet |
+|---|---:|---:|---:|---:|---:|
+| raw (filtre yok) | 5.929 | 0.201 | 29.3 | 0.0318 | 0.065 |
+| density_only | 6.049 | 0.224 | 53.9 | 0.0448 | 0.133 |
+| ppl_only | 6.078 | 0.142 | 22.5 | 0.0312 | 0.060 |
+| dual_filter (ikisi) | 5.923 | 0.206 | 29.5 | 0.0308 | 0.058 |
+| human_mix | 5.513 | 0.255 | 30.1 | 0.0259 | 0.052 |
+
+- Oyuncak deneydeki örüntü LLM'de de tekrarlandı: yoğunluk ekseni tek başına seyrek (gürültülü) örnekleri
+  kayırıyor; Vendi 29 → 54'e patlıyor, gerçeğe uzaklık (JS, Fréchet) iki katına çıkıyor. Nadir kelime
+  geri çağırma ise `human_mix`'ten sonra en iyi.
+- İki eksen birbirinin karşıtı gibi çalışıyor: yoğunluk kuyruğu korurken sürüklenmeyi artırıyor; PPL
+  sürüklenmeyi frenlerken kuyruğu kesiyor. `dual_filter` ikisinin dengesi ve sonuçta `raw`'a eşit.
+- Hiçbir seçim hattı test PPL'de `raw`'ı geçmiyor; yalnızca gerçek veri (`human_mix`) geçiyor.
+- Not: `raw`/`dual_filter`/`human_mix` T4 (fp16), diğerleri L4 (bf16) ile çalıştı. Nesil-0 ortak olduğu
+  için etkisinin küçük olması beklenir, ama tohum 1–2 aynı kartta çalıştırılmalı.
 
 **Sıradaki adım:**
 1. ~~Seçim istatistiklerine bak~~ (yukarıda).
