@@ -13,7 +13,8 @@ from src.utils import read_json, resolve
 
 # Metrics plotted by default (higher-is-better is noted for the reader, not used in code).
 KEY_METRICS = [
-    "test_ppl",          # lower is better
+    "val_ppl",           # lower is better; use this, not test_ppl, to choose between variants
+    "test_ppl",          # lower is better; reported only
     "distinct_2", "distinct_4", "self_bleu", "vendi", "mean_cos_dist",
     "rare_recall", "js_real_gen", "frechet_real", "zipf_slope",
     "rep3_mean", "gzip_ratio_mean", "n_words_mean",

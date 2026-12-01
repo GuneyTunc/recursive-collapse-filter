@@ -113,10 +113,21 @@ class Run:
         return ref
 
     # --------------------------------------------------------------- training
+    def real_ppl(self, model, tok) -> dict[str, float]:
+        """Perplexity on held-out real text.
+
+        ``val_ppl`` is the one to look at when choosing between variants; ``test_ppl``
+        is only reported (CLAUDE.md: no tuning on the test set).
+        """
+        from src.lm import corpus_ppl
+
+        args = (self.cfg["model"]["max_length"], self.cfg["filter"]["ppl_batch_size"], self.cfg["model"]["precision"])
+        return {"val_ppl": corpus_ppl(model, tok, self.real.val, *args),
+                "test_ppl": corpus_ppl(model, tok, self.real.test, *args)}
+
     def train_eval_generate(self, g: int, train_texts: list[str], metrics: dict) -> None:
         """Fine-tune gen g, compute model metrics, write next pool and eval samples."""
         from src.generate.sampler import generate_texts
-        from src.lm import corpus_ppl
         from src.train.finetune import finetune
 
         gdir = self.gen_dir(g)
@@ -129,8 +140,7 @@ class Run:
             tok.save_pretrained(gdir / "model")
 
         with timer(metrics, "time_test_ppl"):
-            metrics["test_ppl"] = corpus_ppl(model, tok, self.real.test, self.cfg["model"]["max_length"],
-                                             self.cfg["filter"]["ppl_batch_size"], self.cfg["model"]["precision"])
+            metrics.update(self.real_ppl(model, tok))
         free_gpu()
         n_eval = self.cfg["eval"]["n_samples"]
         with timer(metrics, "time_generate"):
@@ -231,12 +241,27 @@ class Run:
     def gen0(self) -> None:
         gdir = self.gen_dir(0)
         if (gdir / "metrics.json").exists() and self.pool_path(1).exists():
+            self._backfill_gen0_val_ppl(gdir)
             return
         log.info("[seed %d] gen 0: fine-tuning on real data", self.seed)
         metrics: dict = {}
         self.train_eval_generate(0, self.real.train, metrics)
         self.reference()  # calibrate while the gen-0 model is fresh on disk
         self.finish(0, metrics, self.real.train)
+
+    def _backfill_gen0_val_ppl(self, gdir: Path) -> None:
+        """Gen-0 runs made before ``val_ppl`` existed: score the saved gen-0 model once."""
+        metrics = read_json(gdir / "metrics.json")
+        if "val_ppl" in metrics or not (gdir / "model").exists():
+            return
+        from src.lm import load_model, load_tokenizer
+
+        tok, model = load_tokenizer(gdir / "model"), load_model(gdir / "model")
+        metrics["val_ppl"] = self.real_ppl(model, tok)["val_ppl"]
+        del model
+        free_gpu()
+        write_json(gdir / "metrics.json", metrics)
+        log.info("[seed %d] gen 0: added val_ppl=%.3f", self.seed, metrics["val_ppl"])
 
     def shared_signature(self) -> dict:
         """Config sections that determine the shared gen-0 model, pool and reference."""

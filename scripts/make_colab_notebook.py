@@ -55,7 +55,7 @@ BRANCH = "main"
 # Drive'daki proje klasörü: outputs/, data/real ve results/ buraya yazılır. Kod buradan değil,
 # GitHub'dan klonlanan kopyadan çalışır. Drive masaüstü uygulamasıyla yerelde de görünür.
 DRIVE_ROOT = "/content/drive/MyDrive/Model_Collapse_Data_Mining"
-LINES = ["raw"]          # sırayla çalışır: raw, dual_filter, human_mix, density_only, ppl_only, semdedup, dual_human, accumulate
+LINES = ["raw"]          # sırayla çalışır: raw, dual_filter, human_mix, density_only, ppl_only, density_heur, density_heur_a05, semdedup, dual_human, accumulate
 SEEDS = [0]              # bir oturumda 1 tohum önerilir (~4 saat / hat)
 GEN_BATCH = "auto"       # üretim batch'i: "auto" = VRAM'e göre (T4 256, L4 512, A100/G4 1024); yalnızca hız ayarı
 EXTRA = [                # isteğe bağlı config değişiklikleri: "anahtar=değer"
@@ -119,12 +119,15 @@ for line in LINES:
 import pandas as pd
 from IPython.display import Image, display
 summary = pd.read_csv(f"{DRIVE_ROOT}/results/summary.csv")
-cols = ["test_ppl", "rare_recall", "vendi", "distinct_2", "js_real_gen", "frechet_real", "rep3_mean"]
+cols = ["val_ppl", "test_ppl", "rare_recall", "vendi", "distinct_2", "js_real_gen", "frechet_real", "rep3_mean"]
+cols = [c for c in cols if f"{c}_mean" in summary.columns]
 display(summary[["line", "generation", "n_seeds", *[f"{c}_mean" for c in cols]]].round(4))
+# Choose between variants with val_ppl; test_ppl is reported only.
 # Rising vendi/distinct alone is not "healthy diversity": read it together with js_real_gen and
 # frechet_real (distance to real data) and rare_recall (tail preservation).
-for metric in ["test_ppl", "rare_recall", "vendi", "js_real_gen", "frechet_real"]:
-    display(Image(f"{DRIVE_ROOT}/results/plots/{metric}.png"))
+for metric in ["val_ppl", "test_ppl", "rare_recall", "vendi", "js_real_gen", "frechet_real"]:
+    if os.path.exists(f"{DRIVE_ROOT}/results/plots/{metric}.png"):
+        display(Image(f"{DRIVE_ROOT}/results/plots/{metric}.png"))
 """),
     md("""
 ## 8. Süre ve kaynak kontrolü

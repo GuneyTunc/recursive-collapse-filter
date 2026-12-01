@@ -297,6 +297,48 @@ klasik varyans kaybı. Nesil başına 1.200–3.000 doküman elenir.
 - İki eksen birbirinin karşıtı gibi çalışıyor: yoğunluk kuyruğu korurken sürüklenmeyi artırıyor; PPL
   sürüklenmeyi frenlerken kuyruğu kesiyor. `dual_filter` ikisinin dengesi ve sonuçta `raw`'a eşit.
 - Hiçbir seçim hattı test PPL'de `raw`'ı geçmiyor; yalnızca gerçek veri (`human_mix`) geçiyor.
+**Gürültü sinyali taraması (`scripts/noise_signals.py`, Colab L4, 2026-11-30):** Nesil-1 ve `raw`
+nesil-5 havuzları, gerçek doğrulama verisinin %99 kuantiline kalibre edilen beş alternatifle puanlandı
+(seçilen set 10.000'e alt-örneklendi; test verisi kullanılmadı). Nesil-1 havuzu:
+
+| Sinyal | Eleme | Ortalama PPL ile örtüşme | Elenenlerde nadir kelime | Kalan: rare_recall | Kalan: Fréchet(val) |
+|---|---:|---:|---:|---:|---:|
+| yok (rastgele) | – | – | (havuz %1.03) | 0.795 | 0.0354 |
+| ortalama NLL (mevcut) | %17.7 | – | %1.73 | 0.752 | 0.0329 |
+| medyan NLL | %11.8 | %92 | %1.81 | 0.776 | 0.0332 |
+| kırpılmış %10 / %20 | %15.8 / %15.2 | %96 / %93 | %1.73 | 0.762 / 0.759 | 0.0331 / 0.0330 |
+| yaygın token NLL | %17.1 | %91 | %1.64 | 0.762 | 0.0329 |
+| cümle tutarlılığı | %2.7 | %58 | %1.81 | 0.800 | 0.0343 |
+
+- PPL'in nasıl havuzlandığı fark etmiyor: tüm varyantlar aynı dokümanları eliyor; kuyruk kaybı eleme
+  oranıyla orantılı. Sıçramaları kırpmak nadir kelimeyi kurtarmıyor, çünkü bu dokümanlarda NLL
+  baştan sona yüksek.
+- Cümle tutarlılığı (MiniLM kosinüsü) hem az eliyor hem de örneklerde yanlış şeyleri eliyor; anlamsal
+  tutarsızlığın ölçüsü değil.
+- `raw` nesil-5 havuzunda aynı tablo (ortalama NLL %21.4 eler, rare_recall 0.645 → 0.594).
+- Temel bulgu: Bu havuzlarda nadir ve sözlük dışı kelimeler büyük ölçüde tutarsız dokümanlarda
+  bulunuyor (elenenlerde nadir kelime oranı havuzun ~1.7 katı, tutarlılık sinyalinde bile). Doküman
+  düzeyinde "gürültüyü at, nadirliği tut" ayrımı bu veride mümkün görünmüyor. `ppl_only`'nin test PPL'i
+  de kötüleştirmesi, bu dokümanların gerçek metin olasılığı için net faydalı olduğunu gösteriyor.
+- Oyuncak deneyde gürültü nadir moddan ayrı (uniform) üretilmişti; bu varsayım LLM havuzlarında
+  geçerli değil.
+- Yöntemsel eksik: metriklerde doğrulama PPL'i yok. Bundan sonraki varyant seçimleri test PPL'e bakılarak
+  yapılmamalı; `val_ppl` eklenmeli.
+
+**Karar (2026-11-30):**
+- `metrics.json`'a `val_ppl` eklendi (gerçek doğrulama kümesi). Varyantlar arasındaki seçim yalnızca
+  buna göre yapılır; `test_ppl` yalnızca raporlanır. Var olan nesil-0 metriklerine kayıtlı modelden
+  bir kez eklenir. Önceki hatların nesil 1–5 modelleri kaydedilmediği için onlarda `val_ppl` yok.
+- Gürültü ekseni ucuz sezgisel kontrollere indirildi; iki yeni hat (tohum 0):
+  - `density_heur`: yoğunluk ekseni + sezgisel sınırlar, PPL sınırı yok.
+  - `density_heur_a05`: aynısı, merkez ağırlığı `density_rank^-0.5` (daha yumuşak seyreltme).
+- Karşılaştırma için `raw` tohum 0'ın `val_ppl` eğrisi de gerekiyor: `raw` ayrı bir hat adıyla
+  (`raw_v`) L4'te yeniden çalıştırılır. Örnekleme GPU'ya ve batch boyutuna bağlı olduğu için eğitim
+  verisi birebir aynı olmaz; bu aynı zamanda T4/L4 farkını ölçen bir tekrar olur (`raw` ile `raw_v`
+  arasındaki fark, tek tohumdaki gürültü düzeyini gösterir).
+- Bu varyantlar da `raw`'ı `val_ppl`'de geçemezse: tohum 1–2 ile mevcut hatlar sağlamlaştırılır ve
+  olumsuz bulgu mekanizmasıyla raporlanır.
+
 - Not: `raw`/`dual_filter`/`human_mix` T4 (fp16), diğerleri L4 (bf16) ile çalıştı. Nesil-0 ortak olduğu
   için etkisinin küçük olması beklenir, ama tohum 1–2 aynı kartta çalıştırılmalı.
 

@@ -1,0 +1,8 @@
+# Density axis + cheap heuristic bounds only (no perplexity bound).
+# Seed-0 ablations showed the reference-PPL bound removes the rare-word documents together with
+# the incoherent ones; heuristics only catch loops, odd characters and length outliers.
+inherits: ../base.yaml
+experiment: {line: density_heur}
+selection: {method: dual}
+filter:
+  dual: {heuristics_scope: all, ppl_scope: none}

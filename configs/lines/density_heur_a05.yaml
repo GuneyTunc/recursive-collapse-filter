@@ -1,0 +1,7 @@
+# density_heur with gentler center downsampling (weight ~ density_rank^-0.5 instead of ^-1).
+# density_only drifted away from real text (Vendi 29 -> 54, Frechet x2); a weaker preference for
+# sparse center points should keep less of that drift while still thinning the dense center.
+inherits: ./density_heur.yaml
+experiment: {line: density_heur_a05}
+filter:
+  dual: {center_alpha: 0.5}
