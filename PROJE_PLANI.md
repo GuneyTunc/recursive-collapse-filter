@@ -342,7 +342,53 @@ nesil-5 havuzları, gerçek doğrulama verisinin %99 kuantiline kalibre edilen b
 - Not: `raw`/`dual_filter`/`human_mix` T4 (fp16), diğerleri L4 (bf16) ile çalıştı. Nesil-0 ortak olduğu
   için etkisinin küçük olması beklenir, ama tohum 1–2 aynı kartta çalıştırılmalı.
 
-**Sıradaki adım:**
+**`density_heur`, `density_heur_a05`, `raw_v` (tohum 0, L4, 2026-12-01):**
+
+| Nesil 5, yalnız L4 hatları | val PPL | test PPL | rare_recall | Vendi | JS | Fréchet |
+|---|---:|---:|---:|---:|---:|---:|
+| nesil-0 (tavan) | 5.251 | 5.192 | 0.301 | 27.0 | 0.0228 | 0.045 |
+| `raw_v` (taban) | 6.106 | 6.035 | 0.191 | 29.3 | 0.0315 | 0.061 |
+| `density_heur` | 6.104 | 6.033 | 0.218 | 42.6 | 0.0401 | 0.098 |
+| `density_heur_a05` | **6.090** | 6.020 | **0.230** | 38.2 | 0.0371 | 0.078 |
+| `density_only` | – | 6.049 | 0.224 | 53.9 | 0.0448 | 0.133 |
+| `dual_ppl_all` | – | 6.048 | 0.166 | 29.4 | 0.0312 | 0.056 |
+| `ppl_only` | – | 6.078 | 0.142 | 22.5 | 0.0312 | 0.060 |
+
+- **Tek tohumdaki gürültü düzeyi büyük:** Aynı config'le `raw` (T4) 5.929, `raw_v` (L4) 6.035 test PPL.
+  Nesil 1'de eğitim verisi birebir aynıyken fark 0.014; 5 nesilde 0.105'e büyüyor. Tüm L4 hatları
+  6.02–6.08, T4 hatları 5.92–5.93: fark büyük olasılıkla sistematik (bf16/fp16) ama tek tekrarla
+  rastgelelikten ayrılamaz. **Bu yüzden hatlar yalnızca aynı kartta karşılaştırılabilir.**
+- **Düzeltme:** Önceki bölümlerde `dual_ppl_all` ve `density_only`'nin test PPL'i "kötüleştirdiği"
+  sonucu T4 `raw` ile karşılaştırmaya dayanıyordu. L4 `raw_v` ile karşılaştırınca fark yok (±0.015);
+  yalnızca `ppl_only` biraz kötü (+0.04). rare_recall ve Vendi'deki farklar ise tabandaki gürültüden büyük.
+- **`val_ppl` kararı:** En iyi varyant `density_heur_a05`; `raw_v`'den her nesilde biraz düşük ama
+  fark 0.015, yani PPL açığının %1.8'i. `density_heur` %0.2. Pratikte sıfır.
+- **Kuyruk:** Yoğunluk ekseni nadir kelime açığının %25–35'ini kapatıyor (`human_mix` T4'te %54).
+  Bedeli gerçek dağılımdan uzaklaşma: Fréchet +%28 (a05) / +%60, Vendi +%30–45. α=0.5 bu kaymanın
+  yaklaşık yarısını geri alıp rare_recall'u korudu; yumuşak seyreltme daha iyi denge.
+- Sezgisel filtre havuzun %4–4.5'ini eler (kuyruktan 260–305); kuyruk payı %27'ye çıkar (`dual_filter`'da %21).
+
+**Tohum 0 sonucu (dürüst değerlendirme):**
+- H1 (çöküş): destekleniyor. Test PPL 5 nesilde %14–16 artıyor, nadir kelime geri çağırma %33–37 düşüyor.
+- H2 (dual filtre > rastgele): **desteklenmiyor** birincil metrikte (PPL). Yalnızca kuyruk metrikleri
+  iyileşiyor ve bu iyileşme gerçeğe uzaklıkla birlikte geliyor.
+- H3 (iki eksen > tek eksen): **desteklenmiyor.** Eksenler toplanmıyor, birbirini götürüyor.
+- H4 (`human_mix`'e yakın): **desteklenmiyor.** `human_mix` PPL açığının %56'sını kapatıyor, en iyi
+  filtre %2.
+- Mekanizma: *replace* rejiminde filtre yalnızca modelin kendi örnekleri arasından seçer; kaybolan
+  bilgiyi geri getiremez, yalnızca hangi hatanın tekrar edileceğini seçer. LLM havuzlarında nadir
+  kelimeler tutarsız dokümanlarda yoğunlaşıyor, bu yüzden "kuyruğu koru" ile "gürültüyü at" doküman
+  düzeyinde çelişiyor. Oyuncak deneydeki ayrılabilir gürültü varsayımı burada tutmuyor.
+
+**Sıradaki adım (2026-12-01):**
+1. Tohum 0'da yeni filtre varyantı denenmez.
+2. Tohum 1–2, **yalnızca L4**: `raw`, `density_heur_a05`, `human_mix` (tohum başına ~5 saat). Amaç:
+   olumsuz bulguyu ve rare_recall / Fréchet ödünleşimini tohumlar arası sağlamlaştırmak.
+3. İsteğe bağlı, tohum 0: `dual_human` (filtre + %30 gerçek veri). Filtrenin gerçek veriye *ek* bir
+   faydası varsa (H4'ün ikinci yarısı), projenin olumlu katkısı bu olur.
+4. Rapor: olumsuz sonuç + mekanizma (nadirlik/gürültü iç içeliği, yoğunluk kayması, tek tohum gürültüsü).
+
+**Eski sıradaki adımlar:**
 1. ~~Seçim istatistiklerine bak~~ (yukarıda).
 2. Tohum 0 ile `ppl_only` (gürültü ekseni havuzun tamamında) ve `dual_filter` + `filter.dual.ppl_scope=all`
    varyantını (ayrı bir `experiment.line` adıyla) çalıştır. Hipotez: uzaklaşma rejiminde kazanç gürültü
