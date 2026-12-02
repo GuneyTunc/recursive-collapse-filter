@@ -380,6 +380,22 @@ nesil-5 havuzları, gerçek doğrulama verisinin %99 kuantiline kalibre edilen b
   kelimeler tutarsız dokümanlarda yoğunlaşıyor, bu yüzden "kuyruğu koru" ile "gürültüyü at" doküman
   düzeyinde çelişiyor. Oyuncak deneydeki ayrılabilir gürültü varsayımı burada tutmuyor.
 
+**Tohum 0–2, L4 (2026-12-02):** `raw_v`, `density_heur_a05` (3 tohum), `human_mix` (tohum 1–2).
+Ayrıntı ve hoca için açıklamalı rapor: `raporlar/Ara_Rapor_2026-12-02.md`, veri `results/seeds_0_2/`.
+
+| Nesil 5 | val PPL | rare_recall | Fréchet | Vendi |
+|---|---:|---:|---:|---:|
+| nesil-0 | 5.255 | 0.300 | 0.045 | 27.4 |
+| `raw_v` | 6.124 ± 0.020 | 0.182 ± 0.008 | 0.063 | 28.5 |
+| `density_heur_a05` | 6.109 ± 0.020 | 0.225 ± 0.004 | 0.091 | 41.2 |
+| `human_mix` (t1–2) | 5.612 | 0.221 | 0.051 | 28.9 |
+
+- `density_heur_a05` − `raw_v` (eşleştirilmiş): val PPL −0.016 (3/3 tohum, açığın %1.8'i);
+  rare_recall +0.044 (açığın %37'si, `human_mix` %36); Fréchet +0.028.
+- L4'te tohumlar arası val PPL sapması ~0.02. T4/L4 arasındaki 0.1 fark tek tohum gürültüsü değil,
+  sistematik donanım etkisi (önceki "tek tohum gürültüsü ~0.1" yorumu düzeltildi).
+- H2 ve H4 kısmen (yalnız kuyrukta), H3 desteklenmiyor. Karar hoca görüşmesinden sonra.
+
 **Sıradaki adım (2026-12-01):**
 1. Tohum 0'da yeni filtre varyantı denenmez.
 2. Tohum 1–2, **yalnızca L4**: `raw`, `density_heur_a05`, `human_mix` (tohum başına ~5 saat). Amaç:
