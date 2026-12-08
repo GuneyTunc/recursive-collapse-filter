@@ -1,0 +1,5 @@
+# Control for dual_human10_a05: random selection + the same 10% real data.
+# Without it, a good dual_human10_a05 result could come from the real data alone.
+inherits: ./human_mix.yaml
+experiment: {line: human_mix10}
+selection: {real_frac: 0.1}

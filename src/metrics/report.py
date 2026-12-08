@@ -61,6 +61,39 @@ def summarise(df: pd.DataFrame, metrics: list[str]) -> pd.DataFrame:
     return summary.reset_index()
 
 
+# Metrics for the gap-closed table and whether higher is better.
+GAP_METRICS = {"val_ppl": False, "test_ppl": False, "rare_recall": True,
+               "frechet_real": False, "js_real_gen": False}
+
+
+def gap_closed(df: pd.DataFrame, floor: str, metrics: dict[str, bool] = GAP_METRICS) -> pd.DataFrame:
+    """Share of the floor-to-ceiling gap each run closes: (floor - x) / (floor - gen0).
+
+    The ceiling is the seed's shared gen-0 model; the floor is line ``floor`` at the same
+    seed and generation. 0 = as good as the floor, 1 = as good as gen 0; the sign is the same
+    for lower- and higher-is-better metrics. Runs on a different GPU type than their floor
+    get NaN: T4 (fp16) and L4 (bf16) runs of one config differ by more than the effects measured.
+    """
+    metrics = {m: hib for m, hib in metrics.items() if m in df.columns}
+    gen0 = df[df["generation"] == 0].drop_duplicates("seed").set_index("seed")
+    ref = df[(df["line"] == floor) & (df["generation"] > 0)].set_index(["seed", "generation"])
+    rows = []
+    for r in df[(df["generation"] > 0) & (df["line"] != floor)].itertuples(index=False):
+        r = r._asdict()
+        key = (r["seed"], r["generation"])
+        if key not in ref.index or r["seed"] not in gen0.index:
+            continue
+        f = ref.loc[key]
+        row = {"line": r["line"], "seed": r["seed"], "generation": r["generation"]}
+        same_gpu = str(r.get("gpu")) == str(f.get("gpu"))
+        for m in metrics:
+            span = f[m] - gen0.loc[r["seed"], m]
+            ok = same_gpu and pd.notna(r[m]) and pd.notna(span) and span != 0
+            row[f"{m}_gap_closed"] = (f[m] - r[m]) / span if ok else float("nan")
+        rows.append(row)
+    return pd.DataFrame(rows)
+
+
 def plot(df: pd.DataFrame, metrics: list[str], out_dir: Path) -> None:
     import matplotlib
 
@@ -89,6 +122,7 @@ def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description="Aggregate experiment metrics")
     ap.add_argument("--results", default="outputs")
     ap.add_argument("--out", default="results")
+    ap.add_argument("--floor", default="raw_v", help="floor line for gap_closed.csv (same GPU type)")
     args = ap.parse_args(argv)
     df = collect(resolve(args.results))
     if df.empty:
@@ -98,6 +132,9 @@ def main(argv: list[str] | None = None) -> None:
     out.mkdir(parents=True, exist_ok=True)
     df.to_csv(out / "all_metrics.csv", index=False)
     summarise(df, KEY_METRICS).to_csv(out / "summary.csv", index=False)
+    gaps = gap_closed(df, args.floor)
+    if not gaps.empty:
+        gaps.to_csv(out / "gap_closed.csv", index=False)
     plot(df, KEY_METRICS, out / "plots")
     print(f"Wrote {len(df)} rows to {out}")
 

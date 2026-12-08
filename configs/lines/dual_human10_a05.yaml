@@ -1,0 +1,5 @@
+# Real-data budget study: density_heur_a05 filter + only 10% real data.
+# Question: does filter + 10% real match human_mix (random + 30% real)?
+inherits: ./density_heur_a05.yaml
+experiment: {line: dual_human10_a05}
+selection: {real_frac: 0.1}

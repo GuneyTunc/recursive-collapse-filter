@@ -55,7 +55,7 @@ BRANCH = "main"
 # Drive'daki proje klasörü: outputs/, data/real ve results/ buraya yazılır. Kod buradan değil,
 # GitHub'dan klonlanan kopyadan çalışır. Drive masaüstü uygulamasıyla yerelde de görünür.
 DRIVE_ROOT = "/content/drive/MyDrive/Model_Collapse_Data_Mining"
-LINES = ["raw"]          # sırayla çalışır: raw, dual_filter, human_mix, density_only, ppl_only, density_heur, density_heur_a05, semdedup, dual_human, accumulate
+LINES = ["raw"]          # sırayla çalışır: raw, dual_filter, human_mix, density_only, ppl_only, density_heur, density_heur_a05, dual_human_a05, dual_human10_a05, human_mix10, semdedup, dual_human, accumulate
 SEEDS = [0]              # bir oturumda 1 tohum önerilir (~4 saat / hat)
 GEN_BATCH = "auto"       # üretim batch'i: "auto" = VRAM'e göre (T4 256, L4 512, A100/G4 1024); yalnızca hız ayarı
 EXTRA = [                # isteğe bağlı config değişiklikleri: "anahtar=değer"
@@ -111,6 +111,30 @@ seeds = " ".join(map(str, SEEDS))
 for line in LINES:
     print(f"===== {line} | seeds {seeds} =====")
     !python -m src.pipeline --config configs/lines/{line}.yaml --seeds {seeds} {sets}
+"""),
+    md("""
+## 6b. (Alternatif) Sıralı çalıştırma kuyruğu
+6. hücre yerine bunu kullan: farklı hat/tohum/ayar kombinasyonlarını tek seferde sırayla çalıştırır ve
+sonunda raporu yazar. Gece boyunca gözetimsiz çalışmak için. Tamamlanan nesiller atlanır, yani oturum
+koparsa 1–4. hücrelerden sonra bu hücreyi yeniden çalıştırmak yeterli. Hatları her zaman **L4**'te çalıştır:
+T4 (fp16) ve L4 (bf16) sonuçları karşılaştırılamaz.
+"""),
+    code("""
+import shlex
+gen_batch = AUTO_GEN_BATCH if GEN_BATCH == "auto" else GEN_BATCH
+base = [f"data.data_dir={DATA_DIR}", f"generate.batch_size={gen_batch}"]
+RUNS = [  # (seed, line config, extra overrides)
+    # Gerçek veri bütçesi, tohum 0 (2026-12-08)
+    (0, "dual_human_a05", []),
+    (0, "dual_human10_a05", []),
+    (0, "human_mix", ["experiment.line=human_mix_v"]),  # tohum 0'ın human_mix'i T4'teydi
+    (0, "human_mix10", []),
+]
+for seed, line, extra in RUNS:
+    sets = " ".join(f"--set {shlex.quote(s)}" for s in base + extra)
+    print(f"===== {line} {extra} | seed {seed} =====", flush=True)
+    !python -m src.pipeline --config configs/lines/{line}.yaml --seeds {seed} {sets}
+!python -m src.metrics.report --results {os.environ['MC_OUTPUT_DIR']} --out {DRIVE_ROOT}/results
 """),
     md("## 7. Rapor\nTüm hatların `metrics.json` dosyalarını toplar; tablo ve grafikler Drive'daki `results/` klasörüne yazılır."),
     code("""

@@ -396,6 +396,28 @@ Ayrıntı ve hoca için açıklamalı rapor: `raporlar/Ara_Rapor_2026-12-02.md`,
   sistematik donanım etkisi (önceki "tek tohum gürültüsü ~0.1" yorumu düzeltildi).
 - H2 ve H4 kısmen (yalnız kuyrukta), H3 desteklenmiyor. Karar hoca görüşmesinden sonra.
 
+**Karar (hoca görüşmesi, 2026-12-08): gerçek veri bütçesi deneyi (rapor §9.B).**
+Soru: Filtre gerçek veriye ek fayda sağlıyor mu, ya da aynı sonucu daha az gerçek veriyle mi veriyor
+(%10 gerçek + filtre ≈ %30 gerçek)? Hedef: yöntemin "gerçek veri bütçesini azaltan seçim yöntemi"
+olup olmadığını göstermek. Filtre `density_heur_a05` ayarında sabit. Deney düzeni değişmiyor
+(replace, havuzdan tam N, aynı kontrol hatları). Tohum 0, L4:
+
+| Hat | Sentetik seçim | Gerçek veri | Karşılaştırma |
+|---|---|---:|---|
+| `dual_human_a05` | filtre | %30 | `human_mix` ile → ek fayda var mı |
+| `dual_human10_a05` | filtre | %10 | `human_mix` ile → bütçe azalıyor mu |
+| `human_mix_v` | rastgele | %30 | `human_mix`'in L4 tekrarı; tohum 0'ınki T4'teydi |
+| `human_mix10` | rastgele | %10 | `dual_human10_a05`'in kontrolü: kazanç filtreden mi, gerçek veriden mi |
+
+- Ölçümler değişmiyor. `src.metrics.report` artık `gap_closed.csv` da yazıyor: taban `raw_v`, tavan
+  nesil-0, yalnızca aynı GPU türündeki çalıştırmalar.
+- Başarı ölçütü, önceden belirlenmiş haliyle:
+  - **Bütçe iddiası:** `dual_human10_a05`'in val PPL'i `human_mix10`'dan belirgin biçimde iyi olmalı
+    ve `human_mix`'e yaklaşmalı.
+  - **Ek fayda iddiası:** `dual_human_a05`, `human_mix`'ten val PPL'de daha iyi olmalı ve Fréchet'i
+    kötüleştirmemeli.
+- Tohum 0 olumluysa kazanan hat ve kontrolü 5+ tohumla tekrarlanır.
+
 **Sıradaki adım (2026-12-01):**
 1. Tohum 0'da yeni filtre varyantı denenmez.
 2. Tohum 1–2, **yalnızca L4**: `raw`, `density_heur_a05`, `human_mix` (tohum başına ~5 saat). Amaç:

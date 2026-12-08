@@ -1,0 +1,5 @@
+# Real-data budget study: the density_heur_a05 filter picks the synthetic 70%, plus the fixed
+# 30% real core of human_mix. Question: does the filter add anything on top of real data?
+inherits: ./density_heur_a05.yaml
+experiment: {line: dual_human_a05}
+selection: {real_frac: 0.3}
