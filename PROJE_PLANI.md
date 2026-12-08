@@ -418,6 +418,42 @@ olup olmadığını göstermek. Filtre `density_heur_a05` ayarında sabit. Deney
     kötüleştirmemeli.
 - Tohum 0 olumluysa kazanan hat ve kontrolü 5+ tohumla tekrarlanır.
 
+**Sonuç (tohum 0, 2026-12-08):** Colab L4 vermedi; dört hattın hepsi **T4**'te çalıştı. Bu yüzden
+karşılaştırma T4 referanslarıyla (`raw`, `human_mix`) yapıldı; aynı kart, aynı tohum.
+
+| Nesil 5 (T4) | Gerçek | val PPL | test PPL | Nadir kelime | Fréchet | JS | Vendi |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| nesil-0 (tavan) | %100 | 5.251 | 5.192 | 0.301 | 0.045 | 0.023 | 27.0 |
+| `raw` (taban) | – | – | 5.929 | 0.201 | 0.065 | 0.032 | 29.3 |
+| `human_mix10` | %10 | 5.796 | 5.735 | 0.217 | 0.056 | 0.030 | 30.2 |
+| `dual_human10_a05` | %10 | 5.794 | 5.733 | 0.258 | 0.073 | 0.035 | 37.0 |
+| `human_mix` / `human_mix_v` | %30 | – / 5.565 | 5.513 / 5.514 | 0.255 / 0.247 | 0.052 / 0.053 | 0.026 / 0.027 | 30.1 / 29.8 |
+| `dual_human_a05` | %30 | 5.565 | 5.509 | **0.305** | 0.070 | 0.032 | 38.2 |
+
+Kapatılan açık (test PPL; T4'te `raw`'ın val PPL'i yok), nadir kelime ve Fréchet:
+
+| | test PPL | Nadir kelime | Fréchet |
+|---|---:|---:|---:|
+| `human_mix10` | %26 | %17 | %41 |
+| `dual_human10_a05` | %27 | %57 | −%41 |
+| `human_mix` (`_v`) | %56 (%56) | %54 (%46) | %65 (%60) |
+| `dual_human_a05` | %57 | %103 | −%25 |
+
+- **T4'te tekrar gürültüsü çok küçük:** `human_mix` ile `human_mix_v` test PPL'de 0.0006 farklı.
+  Filtre hatlarının PPL farkları (val −0.001, test −0.002 / −0.004) bu düzeyde, yani sıfır.
+- **Önceden belirlenen ölçütler karşılanmadı.**
+  - Bütçe iddiası: %10 + filtre, %10 + rastgele ile PPL'de aynı ve %30'un çok gerisinde.
+  - Ek fayda iddiası: %30 + filtre PPL'de `human_mix`'e eşit; Fréchet daha kötü.
+  - Plana göre çok tohumlu tekrar yapılmaz.
+- **Tutarlı ikincil bulgu: filtrenin nadir kelime etkisi gerçek veriden bağımsız ve toplanır.**
+  Nadir kelime artışı her gerçek veri oranında aynı büyüklükte (+0.04–0.05): %0'da (L4, 3 tohum),
+  %10'da ve %30'da. %10 + filtre nadir kelimede %30 gerçek veriye eşit. %30 + filtre nesil-0 düzeyine
+  çıkıyor. Bedeli de her oranda aynı: Fréchet +0.015–0.02, Vendi +7–8.
+- Yorum: Filtre modelin ürettiği metni gerçek dağılıma yaklaştırmıyor; daha geniş ve seyrek bir
+  bölgeye yayıyor. Nadir kelime geri çağırma bunu ödüllendiriyor, PPL ve Fréchet ödüllendirmiyor.
+  Nadir kelimelerin *doğru bağlamda* kullanılıp kullanılmadığı ölçülmedi (geri çağırma var,
+  kesinlik yok).
+
 **Sıradaki adım (2026-12-01):**
 1. Tohum 0'da yeni filtre varyantı denenmez.
 2. Tohum 1–2, **yalnızca L4**: `raw`, `density_heur_a05`, `human_mix` (tohum başına ~5 saat). Amaç:
